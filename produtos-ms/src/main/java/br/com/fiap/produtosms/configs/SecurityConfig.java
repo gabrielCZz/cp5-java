@@ -1,6 +1,7 @@
 package br.com.fiap.produtosms.configs;
 
 import br.com.fiap.produtosms.service.CustomOAuth2UserService;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -20,6 +21,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(EndpointRequest.toAnyEndpoint()).permitAll()
                         .requestMatchers("/produtos/novo", "/produtos/detalhe/**", "/produtos/save").hasRole("PRODUTO")
                         .requestMatchers(HttpMethod.DELETE, "/produtos/**").hasRole("PRODUTO")
                         .requestMatchers("/produtos").authenticated()
