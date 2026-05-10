@@ -147,13 +147,6 @@
             <version>8.0</version>
         </dependency>
 
-        <!-- ActiveMQ: JMS client -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-activemq</artifactId>
-        </dependency>
-
-
     </dependencies>
 
     <build>
