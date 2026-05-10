@@ -1,23 +1,23 @@
 # produtos-ms
 
-Microserviço de produtos desenvolvido para o CP4 de Java, seguindo o mesmo padrão arquitetural adotado em `vendas-ms`.
+Microservico de produtos da entrega do CP5 de Java Advanced, mantendo o mesmo padrao arquitetural adotado em `vendas-ms`.
 
 ## Integrantes
 
 - Gabriel Cruz Ferreira - RM559613
-- Kauã Ferreira dos Santos - RM560992
-- Vinicius da Silva Bitú - RM560227
+- Kaua Ferreira dos Santos - RM560992
+- Vinicius da Silva Bitu - RM560227
 
-## Visão geral
+## Visao geral
 
-O `produtos-ms` é responsável pelo cadastro e gerenciamento de produtos, com autenticação via GitHub OAuth2, controle de acesso por roles em banco de dados, persistência em MySQL com Flyway e interface web com Thymeleaf.
+O `produtos-ms` e responsavel pelo cadastro e gerenciamento de produtos, com autenticacao via GitHub OAuth2, controle de acesso por roles em banco de dados, persistencia em MySQL com Flyway e interface web com Thymeleaf.
 
 Cada produto possui:
 
-- código identificador `UUID`
+- codigo identificador `UUID`
 - nome
-- descrição
-- preço unitário
+- descricao
+- preco unitario
 - categoria
 
 ## Tecnologias utilizadas
@@ -29,6 +29,9 @@ Cada produto possui:
 - Spring Security OAuth2 Client
 - Thymeleaf
 - Flyway
+- Spring Boot Actuator
+- ActiveMQ / JMS
+- Micrometer Tracing com Zipkin
 - MySQL 8
 - Docker Compose
 - Maven Wrapper
@@ -38,18 +41,20 @@ Cada produto possui:
 - login com conta GitHub
 - listagem de produtos
 - cadastro de produto
-- edição de produto no mesmo formulário de cadastro
-- exclusão de produto com confirmação no frontend
-- internacionalização em português e inglês
+- edicao de produto no mesmo formulario de cadastro
+- exclusao de produto com confirmacao no frontend
+- internacionalizacao em portugues e ingles
 - controle de acesso com `ROLE_PRODUTO`
+- criacao de eventos de produto via Outbox Pattern
+- metricas e tracing para observabilidade
 
 ## Controle de acesso
 
-- usuários autenticados podem acessar a listagem de produtos
-- cadastro, edição, detalhamento e exclusão exigem `ROLE_PRODUTO`
-- a role é controlada no banco de dados
+- usuarios autenticados podem acessar a listagem de produtos
+- cadastro, edicao, detalhamento e exclusao exigem `ROLE_PRODUTO`
+- a role e controlada no banco de dados
 
-Migrations iniciais já incluem acesso para:
+Migrations iniciais ja incluem acesso para:
 
 - `tiago-ferrer`
 - `gabrielCZz`
@@ -58,32 +63,33 @@ Migrations iniciais já incluem acesso para:
 
 ```text
 produtos-ms
-├── src/main/java/br/com/fiap/produtosms
-│   ├── configs
-│   ├── controller
-│   ├── dto
-│   ├── entities
-│   ├── repositories
-│   ├── service
-│   └── utils
-├── src/main/resources
-│   ├── db/migration
-│   ├── static
-│   └── templates
-├── compose.yaml
-├── pom.xml
-└── README.md
+|-- src/main/java/br/com/fiap/produtosms
+|   |-- configs
+|   |-- controller
+|   |-- dto
+|   |-- entities
+|   |-- jobs
+|   |-- repositories
+|   |-- service
+|   `-- utils
+|-- src/main/resources
+|   |-- db/migration
+|   |-- static
+|   `-- templates
+|-- compose.yaml
+|-- pom.xml
+`-- README.md
 ```
 
-## Pré-requisitos
+## Pre-requisitos
 
 - Java 21
 - Docker Desktop
 - Git
 
-## Configuração local
+## Configuracao local
 
-O projeto lê variáveis de ambiente a partir de um arquivo `.env` local, que não deve ser versionado.
+O projeto le variaveis de ambiente a partir de um arquivo `.env` local, que nao deve ser versionado.
 
 1. Crie o arquivo `.env` na raiz do projeto com base no `.env.example`.
 2. Preencha as credenciais de banco e OAuth.
@@ -100,7 +106,7 @@ OUATH_PRODUTOS_MS_CLIENT_ID_GIT=seu_client_id
 OUATH_PRODUTOS_MS_SECRET_ID_GIT=seu_client_secret
 ```
 
-## Configuração do OAuth no GitHub
+## Configuracao do OAuth no GitHub
 
 Crie um OAuth App no GitHub com os seguintes valores:
 
@@ -118,7 +124,7 @@ As credenciais geradas devem ser colocadas no `.env`.
 docker compose up -d
 ```
 
-2. Inicie a aplicação:
+2. Inicie a aplicacao:
 
 ```powershell
 ./mvnw.cmd spring-boot:run
@@ -126,12 +132,12 @@ docker compose up -d
 
 3. Acesse:
 
-- aplicação: `http://localhost:8082`
+- aplicacao: `http://localhost:8082`
 - MySQL: `localhost:3307`
 
 ## Como executar os testes
 
-Com o MySQL em execução:
+Com o MySQL em execucao:
 
 ```powershell
 ./mvnw.cmd test
@@ -144,23 +150,34 @@ As migrations Flyway criam:
 - tabela `produto`
 - tabela `usuario`
 - tabela `usuarios_roles`
-- seed inicial de usuários com `ROLE_PRODUTO`
+- tabela `outbox_event`
+- seed inicial de usuarios com `ROLE_PRODUTO`
 
-## Observações importantes
+## Observabilidade
 
-- o schema do banco é criado apenas via Flyway
-- o arquivo `.env` não deve ser commitado
-- o arquivo `.env.example` pode ser versionado
-- o projeto usa `HiddenHttpMethodFilter` para suportar `DELETE` em formulários Thymeleaf
+O servico expoe:
+
+- `/actuator/health`
+- `/actuator/info`
+- `/actuator/metrics`
+- `/actuator/metrics/produtos.salvos.total`
+- `/actuator/httpexchanges`
+
+Ao salvar um produto, o servico:
+
+- registra logs com `traceId` e `spanId`
+- cria um `OutboxEvent` na mesma transacao
+- publica o evento na fila `produto.queue`
+- propaga o contexto de trace ate o consumidor no `vendas-ms`
 
 ## Endpoints principais
 
-- `GET /` - página inicial
+- `GET /` - pagina inicial
 - `GET /produtos` - listagem de produtos
 - `GET /produtos/novo` - inicia o fluxo de cadastro
-- `GET /produtos/detalhe/{codigo}` - detalhamento e edição
-- `POST /produtos/save` - gravação do produto
-- `DELETE /produtos/{codigo}` - exclusão do produto
+- `GET /produtos/detalhe/{codigo}` - detalhamento e edicao
+- `POST /produtos/save` - gravacao do produto
+- `DELETE /produtos/{codigo}` - exclusao do produto
 
 ## Banco de dados
 
@@ -168,16 +185,6 @@ Para inspecionar o banco manualmente, use o MySQL Workbench ou outro cliente com
 
 - host: `127.0.0.1`
 - porta: `3307`
-- usuário: `root`
+- usuario: `root`
 - senha: valor definido em `PRODUTOS_MS_DB_PASSWORD`
 
-## Entrega
-
-O projeto foi estruturado para atender ao CP4 com:
-
-
-- autenticação com GitHub
-- autorização por role no banco
-- Thymeleaf com navbar compartilhada
-- internacionalização
-- migrations automáticas com Flyway
